@@ -1,0 +1,33 @@
+<?php
+if(PHP_SAPI!=='cli')exit;
+require_once __DIR__.'/../public/board.php';
+require_once __DIR__.'/../public/spectators.php';
+function expectView($v,$msg){if(!$v)throw new RuntimeException($msg);}
+$dir=sys_get_temp_dir().'/hort-'.bin2hex(random_bytes(10));
+mkdir($dir,0700);
+try{
+    $codes=[];
+    foreach([true,false,false] as $i=>$visible){
+        $codes[]=$token=newWatchCode($dir);
+        $s=['phase'=>'quest','stage'=>'fight','turn'=>0,'log'=>[],'round'=>2,'rounds'=>20,'points'=>90,'rev'=>4,'team'=>['name'=>'Group'.$i],
+            'watch'=>$token,'run'=>'game'.$i,'visible'=>$visible,'players'=>[['id'=>'private','hand'=>[[3,false]],'name'=>'Elf','hp'=>55]],'foes'=>[]];
+        file_put_contents("$dir/$i.json",json_encode($s));
+    }
+    $public=watchFeed($dir,[],false);
+    expectView(count($public['sessions'])===1,'visibility');
+    expectView(!preg_match('/"(id|hand|run|watch|code)":/',json_encode($public)),'private fields');
+    expectView(count(watchFeed($dir,array_slice($codes,1),false)['sessions'])===3,'multiple shared tables');
+    expectView(count(watchFeed($dir,[],true))===1,'public scores');
+    $old=$s;
+    $s['players'][0]['hp']=45;
+    combatEffects($s,$old,['action'=>'tick']);
+    expectView($s['effects'][0][1][0]===['p0',-10,null],'damage effect');
+    $s['stage']='lost';
+    file_put_contents("$dir/2.json",json_encode($s));
+    archiveResult($dir,$s);
+    expectView(count(watchFeed($dir,[],true))===2,'private final');
+    echo "Spectator tests OK\n";
+}finally{
+    foreach(glob("$dir/*") as $path)unlink($path);
+    rmdir($dir);
+}

@@ -1,0 +1,67 @@
+header div,#profile{display:flex;align-items:center;gap:6px}
+#profile{padding:3px 9px}
+.portrait{position:relative;display:inline-block;vertical-align:middle;flex:none;width:1em;height:1em;font-size:54px;filter:drop-shadow(0 .022em .025em #000b)}
+.player .portrait,.portrait .relic,.portrait .face,.portrait .bust{margin:0}
+.portrait .face,.portrait svg,.portrait .bust,.portrait .relic{display:block;position:absolute;pointer-events:none}
+.face,.portrait svg{inset:0;width:100%;height:100%;background-size:500% 200%}
+.portrait .relic{background-repeat:no-repeat}
+.portrait .bust{inset:6%;background:#102320;isolation:isolate}
+.portrait .bust:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse,#0000 50%,#120802aa 87%)}
+.portrait svg{opacity:.55;filter:drop-shadow(0 .003em .002em #241308)}
+
+.f0 .bust{clip-path:circle(50%)}
+.f1 .bust{clip-path:polygon(0 13%,50% 1%,100% 13%,95% 58%,80% 79%,50% 100%,20% 79%,5% 58%)}
+.f2 .bust{clip-path:polygon(29% 0,71% 0,100% 29%,100% 71%,71% 100%,29% 100%,0 71%,0 29%)}
+.f3 .bust{inset:9%;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.f4 .bust{inset:6% 9% 9%;clip-path:polygon(0 35%,10% 18%,50% 0,90% 18%,100% 35%,100% 100%,0 100%)}
+#profile .portrait{font-size:38px}
+#editor{width:min(480px,95vw);max-height:95dvh;padding:20px 24px}
+#editor .row{align-items:center}
+#editor h2{margin:0;text-align:left}
+#editor .slim{flex:none}
+#preview{padding:8px 0 16px;background:radial-gradient(ellipse,#36645a,transparent 68%)}
+#preview .portrait{font-size:clamp(98px,20dvh,200px)}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.choices label{min-width:0;margin:0}
+.choices select{padding:8px;margin:2px 0 0}
+#editor .row button{margin-top:10px}
+@media(max-width:720px){header{flex-wrap:wrap;justify-content:center;gap:6px}header b{width:100%}header div{gap:4px;flex-wrap:wrap;justify-content:center}.slim{padding:8px;font-size:13px}#profile{padding:3px 5px}#editor{padding:14px}.player{gap:5px;padding:6px}.player .portrait{font-size:34px}}
+@media(max-height:650px){#preview .portrait{font-size:86px}.choices select{padding:5px}}
+#preview{display:grid;place-items:center;position:relative;background:radial-gradient(ellipse,#45605566,transparent 70%)}
+#preview .portrait{font-size:clamp(150px,26dvh,230px)}
+#editor{background:radial-gradient(ellipse at 15% 16%,#194443,#092829 50%,#031516)}
+#editor h2{font-variant:small-caps;letter-spacing:1px}
+#editor .choices select{border-color:#957240;background:linear-gradient(120deg,#06191a,#123234);color:#fff1d3}
+#editor option{background:#0d2525}
+@media(min-width:800px){
+ #editor{width:min(880px,94vw);padding:26px 34px 15px}
+ #editor[open]{display:grid;grid-template-columns:45% 1fr;gap:12px 26px}
+ #editor>.row:first-child,#cancelHero{grid-column:1/-1}
+ #preview{grid-row:2/4;padding:0}
+ #preview .portrait{font-size:min(37vw,360px)}
+ .choices{gap:12px 18px}
+ #editor>.row:first-child{border-bottom:1px solid #d5ab6744;padding-bottom:13px}
+ #editor .slim{margin-top:0}
+ #editor h2{font-size:32px}
+ #cancelHero{margin:0}
+}
+@media(max-width:799px){#editor{padding:15px 20px}#preview{padding:3px 0 8px}.choices{gap:6px 10px}.choices select{padding:6px}}
+.portrait .headdress{position:absolute;inset:6%;margin:0;display:block}
+.f3 .headdress{inset:9%}
+.f4 .headdress{inset:6% 9% 9%}
+.f0>.relic:nth-child(2){clip-path:ellipse(51% 50% at center)}
+.f1>.relic:nth-child(2){clip-path:polygon(0 0,100% 0,100% 64%,60% 100%,40% 100%,0 64%)}
+.f2>.relic:nth-child(2){clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%)}
+.f3>.relic:nth-child(2){clip-path:polygon(40% 0,60% 0,100% 40%,100% 60%,60% 100%,40% 100%,0 60%,0 40%)}
+.f4>.relic:nth-child(2){clip-path:polygon(0 14%,20% 14%,45% 0,55% 0,80% 14%,100% 14%,100% 100%,0 100%)}
+.portrait .sitter{position:absolute;inset:0;display:block;margin:0}
+.portrait .sitter,.portrait .headdress{transform:translateY(5%) scale(.96)}
+.f3 .sitter,.f3 .headdress{transform:translateY(6%) scale(.89)}
+.f4 .sitter,.f4 .headdress{transform:translateY(6%) scale(.94)}
+.f3 .h2,.f3 .h4{clip-path:polygon(50% -8%,100% 42%,100% 100%,0 100%,0 42%)}
+.portrait .h4 .relic,.portrait .h2 .relic{mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent)}
+.sitter .face{mask-image:linear-gradient(transparent,#000 6%)}
+.portrait .bust{background:#100f0d}
+#editor .row button{white-space:nowrap}
+@media(max-width:370px){#editor .row button{padding-inline:6px;font-size:15px}}
+

@@ -1,0 +1,93 @@
+.publication{display:flex;align-items:flex-start;gap:10px;padding:10px;background:#082222;border:1px solid #aa8445;border-radius:6px;cursor:pointer}
+.publication input{width:19px;height:19px;flex-shrink:0;accent-color:#c0944b;margin:0}
+.unit{height:100px}
+.unit .traits{grid-column:1/-1;color:#e3cca4;font-size:12px;line-height:1.15}
+.unit[data-foe]{cursor:pointer}
+.unit[data-foe]:is(:focus,:hover){outline:1px solid #ffd990;outline-offset:-2px}
+#powerTip{position:fixed;z-index:110;color:#ffe4b2;padding:14px;width:min(350px,94vw);pointer-events:none;background:linear-gradient(145deg,#173e39,#061719);border:1px solid #dcb464;border-radius:9px;box-shadow:0 10px 24px #000b}
+#powerTip h3{margin:0 0 7px}
+#targets,#targets>div{display:flex;align-items:center;justify-content:center;gap:9px}
+#targets>div{flex:1;background:#10473b;color:#bceccc;padding:5px;border-radius:5px}
+#targets>div:nth-child(2){background:#572721;color:#ffd9c5}
+#targets .portrait{font-size:38px}
+#targets .monster{height:38px;width:30px}
+#targets{margin:3px 0 8px}
+#watchURL{font-size:14px}
+.rank em{color:#8ee9be}
+.effect{position:fixed;z-index:120;pointer-events:none;display:grid;place-items:center;transform:translate(-50%,-50%);color:var(--glow,#edb5ff);text-shadow:0 2px 3px #000,0 0 6px #000;animation:cast 1.45s both}
+.effect:before,.effect:after{content:'';position:absolute;width:58px;height:58px;border-radius:50%;box-shadow:0 0 18px currentColor,inset 0 0 16px currentColor;border:2px solid currentColor;animation:ring .88s ease-out both;animation-delay:inherit}
+.effect:after{background:repeating-conic-gradient(currentColor 0deg 5deg,transparent 6deg 30deg);mask-image:radial-gradient(transparent 38%,black 42%,transparent 69%);border:none;box-shadow:none;animation:whirl 1s both;animation-delay:inherit}
+.effect .art,.effect .portrait,.effect .monster{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:47px;height:47px;border-radius:50%}
+.effect strong,.effect>span:last-child{position:relative;z-index:2;background:#090e13d9;border-radius:6px;padding:3px 6px;white-space:nowrap;font:bold 16px Georgia;top:-30px}
+.effect>span:last-child{font-size:13px;top:24px;color:#ffe9b8}
+.effect>span:last-child:empty{display:none}
+.restore{--glow:#78ffba}.strike{--glow:#ff7855}.ice{--glow:#8ce8ff}.guard{--glow:#ffd578}
+.restore:after{background:linear-gradient(currentColor,currentColor) center/20% 75% no-repeat,linear-gradient(currentColor,currentColor) center/75% 20% no-repeat;mask:none;animation:rise 1s both}
+.strike:after{background:linear-gradient(128deg,transparent 42%,#fff 49%,currentColor 51%,transparent 59%);mask:none;animation:slash .5s both}
+.effect.floating{left:50%}.floating .portrait,.floating .monster{left:calc(50% - 45px)}
+@keyframes slash{from{transform:translate(24px,-23px) scale(.5)}to{transform:translate(-24px,23px) scale(1.6);opacity:0}}
+@keyframes rise{to{transform:translateY(-42px) scale(.7);opacity:0}}
+@keyframes cast{0%{opacity:0;transform:translate(-50%,-40%) scale(.6)}15%,72%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-90%)}}
+@keyframes ring{from{transform:scale(.3)}to{transform:scale(1.6);opacity:0}}
+@keyframes whirl{to{transform:rotate(150deg) scale(2.2);opacity:0}}
+@media(prefers-reduced-motion:reduce){.effect{animation:none}.effect:before,.effect:after{display:none}}
+@media(max-width:940px){.unit{height:88px}.unit .traits{font-size:11px}.units{max-height:clamp(94px,24dvh,190px)}}
+@media(max-height:700px) and (max-width:940px){.units{max-height:94px}}
+.watching header{display:none}
+.watching main{padding:0;display:block;background:linear-gradient(125deg,#011112ca,#05191899);min-height:0}
+#television{font-size:clamp(14px,1.3vw,100px);padding:1vh 1vw;height:100dvh;display:flex;flex-direction:column;gap:1vh}
+.tvbar,.tvhead,.tvfighter,.tvturn,.strip{display:flex;align-items:center;gap:.45em}
+.tvbar{justify-content:center;flex-wrap:wrap}
+.tvbar strong{font:small-caps bold 1.42em Georgia;color:#ffe2a5;margin-right:auto}
+.tvbar button,#pager button{width:auto;padding:.45em .7em;font-size:.88em;margin:0}
+.tvbar button:focus-visible,.broadcast:focus-visible{outline:3px solid #ffdc94;outline-offset:-3px}
+#wall{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--across),minmax(0,1fr));grid-template-rows:repeat(var(--down),minmax(0,1fr));gap:1vw}
+#pager:empty{display:none}
+.broadcast,.tvRanks,.waiting{border:1px solid #bf9856;border-radius:.65em;box-shadow:0 .25em 1em #0007;background:linear-gradient(150deg,#123b37f5,#04181aff)}
+.broadcast{container-type:size;display:flex;flex-direction:column;cursor:zoom-in;overflow:hidden;padding:.6em;gap:.4vh}
+.tvhead{justify-content:space-between;font-size:clamp(12px,min(3.2cqw,4.7cqh),120px);color:#ffd78a;min-height:1.9em}
+.tvhead .standard,.tvhead strong{font:700 1.2em Georgia}
+.tvhead .standard span{min-width:1.35em;height:1.7em;font-size:.86em}
+.tvhead>span{white-space:nowrap;font-size:.8em}
+.panorama{background:url(world.png) center/100% 500%;aspect-ratio:10;max-height:13cqh;display:grid;place-items:center;text-shadow:0 2px 5px #000,0 0 8px #000;font:bold min(3.8cqw,5.6cqh) Georgia;box-shadow:inset 0 0 3em #0008}
+.duel{display:flex;flex:1;min-height:0;gap:1cqw}
+.duel>div{display:grid;flex:1;min-width:0;grid-auto-rows:minmax(0,1fr);gap:.45cqh}
+.tvfighter{container-type:size;min-width:0;overflow:hidden;border-radius:.35em;padding:.35cqh .6cqw;text-align:left;background:#103d37;border-left:.18em solid #4cb498}
+.duel>div+div .tvfighter{background:#402322;border-color:#c77357}
+.tvfighter.now{box-shadow:inset 0 0 0 .11em #ffcd73}
+.tvfighter .portrait{font-size:min(90cqh,29cqw)}
+.tvfighter .monster{height:min(94cqh,34cqw);width:min(73cqh,26cqw);flex:none}
+.tvfighter>div{flex:1;min-width:0;font-size:min(32cqh,7.3cqw)}
+.tvfighter strong,.tvfighter .tvlabel span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvfighter .tvlabel span{font-size:.77em;color:#e6d5aa}
+.tvfighter meter{display:block;width:100%;height:.55em}
+.tvturn{justify-content:center;color:#ffdc91;font:bold min(3.7cqw,5cqh) Georgia}
+.strip{gap:.65cqw;font-size:min(4cqw,6cqh)}
+.strip span{flex:1;text-align:center;border-radius:.14em;padding:.15em 0;background:#021311;color:#817354}
+.strip .open{background:linear-gradient(#ffe49c,#ca8a3a);color:#311a0a}
+#wall.tvRanks{display:block;overflow:auto;padding:1em 4vw}
+.tvRanks .standard{font-size:1.13em}
+.tvRanks .standard span{font-size:1em;min-width:1.5em;height:1.8em}
+.waiting{place-self:center;padding:2em}
+@media(max-width:740px){.tvbar strong{font-size:17px}.tvbar button{font-size:13px}.tvhead{font-size:14px}.tvhead .standard{font-size:15px}.tvfighter>div{font-size:min(30cqh,8cqw)}.tvbar{gap:4px}.tvbar strong{width:100%}}
+#television{width:100%}
+.tvturn .die{animation:none;grid-template-columns:repeat(3,.19em);grid-template-rows:repeat(3,.19em);gap:.09em;padding:.18em;border-radius:.2em;box-shadow:0 .06em #9b7242}
+.tvfighter{background:radial-gradient(ellipse at left,#205547,#062520)}
+.duel>div+div .tvfighter{background:radial-gradient(ellipse at left,#613330,#250f10)}
+.duel>div:only-child{grid-template-columns:repeat(auto-fit,minmax(32%,1fr))}
+.tvfighter>div{line-height:1.13}
+@media(min-width:1200px){#wall:has(>.broadcast:nth-child(3):last-child)[style*="--across: 2"] .broadcast:last-child{grid-column:1/-1}}
+.tvfighter>.tvface{width:30%;height:100%;display:grid;place-items:center;flex:none}
+.tvfighter>.tvface .portrait{font-size:min(90cqh,29cqw)}
+@container (aspect-ratio < 1.65) {
+ .tvfighter>.tvface{width:100%;height:58%;align-self:start}
+ .tvfighter>.tvface .portrait{font-size:min(53cqh,63cqw)}
+ .tvfighter>.tvface .monster{width:min(41cqh,52cqw);height:min(53cqh,66cqw)}
+ .tvfighter>.tvlabel{position:absolute;inset:auto 3% 3%;height:37%;font-size:min(12cqh,9cqw);text-align:center}
+ .tvfighter>.tvlabel strong,.tvfighter>.tvlabel span{white-space:normal;line-height:1.12}
+}
+.tvfighter{position:relative}
+.tvfighter>.tvlabel{min-width:0}
+.tvfighter>.tvlabel span{font-size:.77em}
+.tvfighter>.tvlabel strong{font-family:Georgia}
+@media(min-width:740px){.tvbar button{font-size:.96em}}

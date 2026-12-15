@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shut the Box · Drachenhort</title>
+<meta name="theme-color" content="#062222"><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#ffefcf;background:#041e20;font:16px/1.45 system-ui;text-align:center}
+body:before{content:"";position:fixed;inset:0;background:linear-gradient(#00171c08,#0002),url(hort.png) center/cover;z-index:-1}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 4vw;background:linear-gradient(#011113cc,transparent)}
+b,small,h1,h2,.gold,button{font-family:Georgia,serif}
+b,small{color:#ffd994;text-transform:uppercase;letter-spacing:3px;font-size:13px;font-weight:bold}
+main{min-height:calc(100svh - 85px);display:grid;align-content:center;justify-items:center;padding:3vh 12px 7vh}
+h1{font-size:clamp(38px,5vw,80px);line-height:1;margin:8px 0 24px;color:#ffe3a3;text-shadow:0 3px #8f481b,0 6px 12px black;letter-spacing:-.04em;font-variant:small-caps}
+section,dialog{width:min(410px,95vw);padding:26px;background:linear-gradient(130deg,#103435f7,#04191afc);color:inherit;border:1px solid #d6a554;outline:1px solid #986f39;outline-offset:-6px;box-shadow:0 14px 45px #000b;border-radius:12px}
+dialog{color:ivory}dialog::backdrop{background:#0009}
+h2{font-size:26px;margin:0 0 12px;color:#ffe1a3}
+label{display:block;text-align:left;color:#ecd5ab;font-size:14px;margin-bottom:12px}
+input,select,button{font-size:16px;color:inherit;padding:12px;border:1px solid #987845;border-radius:6px;background:#041616;width:100%;margin-top:5px}
+button{cursor:pointer;background:linear-gradient(#184342,#0b282a);font-weight:bold;transition:.15s}
+button:hover:enabled{filter:brightness(1.24);border-color:#ffdf92}
+button:active:enabled{transform:translateY(2px)}
+button:disabled{opacity:.52;cursor:default}
+.gold,.tile{background:linear-gradient(#ffdf94,#d59540 85%,#ac6a28);color:#311a0a;box-shadow:inset 0 0 0 2px #ffe4a655,0 3px #613a19;border-color:#ffd483;font-size:18px}
+.row{display:flex;gap:8px;align-items:end}.row>*{flex:1;min-width:0}
+.slim{width:auto;padding:8px 12px;margin:0;font-size:14px}
+.link{border:none;background:none;color:#ebcb91;font-size:15px}
+hr{border:0;border-top:1px solid #ba915565;margin:22px 0 14px}
+p{font-size:14px;color:#d4dfd9;margin:12px 0}
+.wide{width:min(790px,96vw)}
+.board{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px;margin:18px 0}
+.tile{padding:0;height:74px;font-size:26px}
+.tile:disabled{opacity:.84}
+.tile.down{background:#051717;color:#786644;border-color:#5b4b30;box-shadow:inset 0 4px 8px #000}
+.tile.on{transform:translateY(-7px);background:#8af5d5;border-color:white;box-shadow:0 0 15px #42ffd885}
+.dice{display:flex;gap:14px;justify-content:center;margin:15px}
+.die{display:grid;grid-template-columns:repeat(3,10px);grid-template-rows:repeat(3,10px);gap:5px;padding:10px;background:linear-gradient(140deg,#fffce4,#dfb77c);border-radius:11px;box-shadow:0 4px #a57941,0 8px 10px #0007;animation:roll .32s ease-out}
+i{border-radius:50%;background:#28150e}
+@keyframes roll{from{transform:rotate(-90deg) scale(.5)}}
+.player{display:flex;align-items:center;gap:9px;padding:8px;border-bottom:1px solid #ac925636;overflow-wrap:anywhere}
+.player span{margin-right:auto;text-align:left}.active{color:#ffda8b;background:#ffbc4214}
+#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#241814;color:white;padding:12px;border-radius:6px;z-index:5}
+#toast:empty{display:none}
+@media(max-width:720px){section{padding:19px}header{padding:10px}b{letter-spacing:1px}.board{grid-template-columns:repeat(var(--m),1fr)}.tile{height:50px}main{padding-top:8vh}body:before{background:url(hort.png) top center/100% auto no-repeat,linear-gradient(#083132,#001012)}h1{margin-top:14vw}.wide{margin-top:0}main:has(.wide){padding-top:4px}}
+</style><link rel="stylesheet" href="hero.css"><link rel="stylesheet" href="journey.css"><link rel="stylesheet" href="watch.css"></head>
+<body><div id="loading"><h2>Drachenhort</h2><progress max="10" value="0"></progress><p></p></div><header><b>♜ Drachenhort</b><div><button class="slim" id="install">Installieren</button> <button class="slim" id="help">Regeln</button></div></header>
+<main id="app"></main><div role="status" id="toast"></div><dialog id="info"></dialog>
+<dialog id="editor"></dialog>
+<script src="hero.js"></script><script src="catalog.php"></script><script src="journey.js"></script><script src="effects.js"></script><script src="watch.js"></script><script src="game.js"></script></body></html>
