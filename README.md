@@ -1,5 +1,7 @@
 # Drachenhort – Shut the Box
 
+<img width="1908" height="896" alt="image" src="https://github.com/user-attachments/assets/9a010021-a32a-4b3e-b5d6-4edf1d9dd07f" />
+
 ## Version 7 · Betrachter und Kampfanzeigen
 
 Auf der Startseite öffnet **Betrachter-Modus** die Live-Übersicht. Die Adresse der Anwendung mit `?watch` am Ende funktioniert auch direkt am Fernseher. Die Ansicht überspringt die automatische Rückkehr zum eigenen Spiel. Das Vollbildsymbol nutzt die Vollbildfunktion des Browsers, sofern verfügbar. Über eine Kachel lässt sich eine einzelne Partie vergrößern. Bei mehreren Seiten wechselt die Anzeige alle 15 Sekunden. Über Pause oder die Pfeile lässt sie sich manuell steuern.
