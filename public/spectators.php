@@ -12,7 +12,7 @@ function newWatchCode($dir){
     check(false,'Speicherfehler');
 }
 function finished($s){
-    return $s['phase']==='end'||in_array($s['stage']??'',['lost','won'],true)
+    return $s['phase']==='end'||in_array($s['stage']??'',['lost','won','aborted'],true)
         ||(($s['round']??0)===20&&in_array($s['stage']??'',['loot','shop'],true));
 }
 function scoreRow($s){
@@ -24,7 +24,9 @@ function scoreRow($s){
         foreach($s['players'] as $p)if($p['score']===$best)$names[]=$p['name'];
         $team=['name'=>implode(' & ',$names),'flag'=>1,'color'=>2];
     }
-    return ['team'=>$classic?$team:$s['team'],'classic'=>$classic,'points'=>$classic?$best:$s['points'],
+    return ['ref'=>hash('sha256',$s['run']),'result'=>!finished($s)?'live':(in_array($s['stage']??'',['lost','aborted'],true)?$s['stage']:'won'),
+        'players'=>array_map(fn($p)=>pickFields($p,'name avatar score hp max str magic xp hand'),$s['players']),
+        'difficulty'=>$s['difficulty']??'easy','team'=>$classic?$team:$s['team'],'classic'=>$classic,'points'=>$classic?$best:$s['points'],
         'round'=>$s['round'],'rounds'=>$s['rounds'],'live'=>!finished($s)];
 }
 function archiveResult($dir,$s){
@@ -41,11 +43,21 @@ function pickFields($source,$fields){
     return array_intersect_key($source,array_flip(explode(' ',$fields)));
 }
 function broadcastSnapshot($s){
-    $out=pickFields($s,'rev team phase stage turn round rounds zone boss points attempt tiles size dice rule gold order effects');
+    $out=pickFields($s,'rev lastRoll enemySpeed difficulty team phase stage turn round rounds zone boss points attempt tiles size dice rule gold order effects');
     $out['ref']=hash('sha256',$s['run']);
     $out['visible']=!empty($s['visible']);
     $out['players']=array_map(fn($p)=>pickFields($p,'name avatar score hp max str magic xp ward armor ice curse'),$s['players']);
+    foreach($s['players'] as $i=>$p){
+        $cards=[];
+        $blocked=!empty($p['curse'])?firstWeak($p):-1;
+        if(!empty($p['hp']))foreach($p['hand'] as $k=>[$c,$spent])if(!$spent&&$blocked!==$k)$cards[]=$c;
+        $out['players'][$i]['ready']=$cards;
+    }
     $out['foes']=array_map(fn($f)=>pickFields($f,'kind hp max powers used ice ward'),$s['foes']??[]);
+    foreach($out['foes'] as &$f){
+        $f['powers']=$f['hp']?array_values(array_diff($f['powers'],$f['used'])):[];
+        unset($f['used']);
+    }
     return $out;
 }
 // These reads never advance enemy turns, renew sessions or expose hands and invitations.
@@ -60,14 +72,14 @@ function watchFeed($dir,$codes,$showRank){
         fclose($file);
         if(!$s||!isset($s['run']))continue;
         if(!finished($s))$hidden[$s['run']]=true;
-        if($expired)continue;
+        if($expired&&empty($s['paused']))continue;
         $token=$s['watch']??'';
         $invited=$token!==''&&in_array($token,$codes,true);
         if($invited)$matched[]=$token;
         if(empty($s['visible'])&&!$invited)continue;
-        if($s['phase']==='lobby')continue;
+        if(!empty($s['paused'])||$s['phase']==='lobby')continue;
         if(!finished($s)){
-            $live[$s['run']]=scoreRow($s);
+            if($showRank&&!empty($s['visible']))$live[$s['run']]=scoreRow($s);
             if(!$showRank)$sessions[]=broadcastSnapshot($s);
         }
     }
@@ -78,12 +90,19 @@ function watchFeed($dir,$codes,$showRank){
         if(flock($file,LOCK_SH))$rows=json_decode(stream_get_contents($file),true)?:[];
         fclose($file);
     }
-    $rows=$live+array_diff_key($rows,$hidden);
+    $rows=array_filter(array_diff_key($rows,$hidden),fn($r)=>empty($r['live']));
     usort($rows,function($a,$b){
         $classic=$a['classic']??false;
         return ($classic<=>($b['classic']??false))?:($classic?($a['points']<=>$b['points']):($b['points']<=>$a['points']));
     });
-    return $rows;
+    $counts=[];
+    $top=[];
+    foreach($rows as $row){
+        $type=!empty($row['classic'])?'classic':($row['difficulty']??'easy');
+        $counts[$type]=1+($counts[$type]??0);
+        if($counts[$type]<=10)$top[]=$row;
+    }
+    return array_merge($top,array_values($live));
 }
 function combatEffects(&$s,$before,$q){
     if(($before['stage']??'')!=='fight'||$s['round']!==$before['round'])return;

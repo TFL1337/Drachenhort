@@ -27,13 +27,35 @@ async function spectatorRequest(action,extra=[]){
  if(data.error)throw Error()
  return data
 }
+let broadcastList=[],hiddenRefs=new Set(),rankTab=''
+try{hiddenRefs=new Set(JSON.parse(localStorage.hiddenHort||'[]'))}catch{}
 function rankMarkup(list){
- const block=(classic,title)=>{
-  const items=list.filter(r=>!!r.classic===classic)
-  if(!items.length)return ''
-  return '<h3>'+title+'</h3>'+items.map((r,i)=>`<div class="rank"><strong>${i+1}.</strong>${banner(r.team)}<span>${r.live?'<em>● Live</em> ':''}${r.points} P. · ${r.round}/${r.rounds||20}</span></div>`).join('')
+ const modes={easy:t('Kampagne · Einfach','Campaign · Easy'),adaptive:t('Kampagne · Adaptiv','Campaign · Adaptive'),classic:t('Würfelpartie','Dice game')}
+ const mode=r=>r.classic?'classic':r.difficulty||'easy'
+ if(!rankTab)rankTab=list.length?mode(list[0]):'easy'
+ const tabs=Object.entries(modes).map(([id,name])=>'<button data-tab="'+id+'" aria-pressed="'+(rankTab===id)+'">'+name+'</button>').join('')
+ const rows=list.filter(r=>mode(r)===rankTab)
+ return '<div class="ranks"><div class="modes">'+tabs+'</div><p>Top 10 · '+(rankTab==='classic'?t('Weniger Punkte gewinnen','Lowest score wins'):t('Höchste Punktzahl zuerst','Highest score first'))+'</p>'+ (rows.map((r,i)=>{
+  const status=r.live?'<em>● Live</em>':({aborted:t('Abbruch','Aborted'),lost:t('Verloren','Lost'),won:t('Sieg','Win')})[r.result]||t('Beendet','Final')
+  const party=(r.players||[]).map(p=>'<div class="member">'+portrait(p.avatar)+'<div>'+p.name+' · '+fields()[0][1].split(' ')[+p.avatar[0]]+'<br>'+(r.classic?p.score+' P.':p.hp+'/'+p.max+' ♥ · '+traits(p)+' · '+p.xp+' XP')+'<div class="deck">'+(p.hand||[]).map(([c,u])=>'<span title="'+explain(c,p.magic)+'">'+art(c)+names()[c]+(u?' ✓':'')+'</span>').join('')+'</div></div></div>').join('')
+  return '<details data-rank="'+(r.ref||i)+'"><summary class="rank"><strong>▸ '+(r.live?'':i+1+'.')+'</strong>'+banner(r.team)+'<span>'+status+' · '+r.points+' P. · '+r.round+'/'+r.rounds+'</span></summary>'+(party||t('Älterer Eintrag ohne Gruppenangaben','Older entry without party details'))+'</details>'
+ }).join('')||t('Noch keine Einträge','No scores yet'))+'</div>'
+}
+document.addEventListener('click',e=>{
+ const tab=e.target.closest('[data-tab]')
+ if(!tab)return
+ rankTab=tab.dataset.tab
+ if(watching)drawWall()
+ else tab.closest('.ranks').outerHTML=rankMarkup(rankList)
+})
+function pickSessions(){
+ popup(t('Partien auswählen','Select games'),broadcastList.map(m=>'<label class="publication"><input type="checkbox" data-show="'+m.ref+'" '+(hiddenRefs.has(m.ref)?'':'checked')+'>'+ (m.team?.name||t('Tisch','Table'))+' · '+m.players.map(p=>p.name).join(', ')+' · '+m.round+'/'+m.rounds+'</label>').join('')||t('Keine Partien','No games'))
+ for(const el of $('info').querySelectorAll('[data-show]'))el.onchange=()=>{
+  hiddenRefs[el.checked?'delete':'add'](el.dataset.show)
+  localStorage.hiddenHort=JSON.stringify([...hiddenRefs])
+  watchList=broadcastList.filter(m=>!hiddenRefs.has(m.ref))
+  showRanks=false;focusRef='';watchPage=0;drawWall()
  }
- return block(false,t('Kampagnen','Campaigns'))+block(true,t('Würfelpartien · niedrigste Punktzahl zuerst','Dice games · lowest score first'))||t('Noch keine Einträge','No scores yet')
 }
 function enterWatch(){
  watching=true
@@ -43,8 +65,8 @@ function enterWatch(){
  app.innerHTML=`<div id="television"><div class="tvbar">
  <strong>♜ Drachenhort</strong><span id="tvStatus" aria-live="polite"></span>
  <button data-act="overview">Live</button><button data-act="scores">${t('Bestenliste','Leaderboard')}</button>
- <button data-act="private">＋ ${t('Code','Code')}</button>
- <button data-act="expand" title="${t('Vollbild','Full screen')}">⛶</button>
+ <button data-act="filter">${t("Auswahl","Select")}</button><button data-act="private">＋ ${t('Code','Code')}</button>
+ <button data-act="audio">♫ ${t('Ton','Audio')}</button><button data-act="expand" title="${t('Vollbild','Full screen')}">⛶</button>
  <button data-act="watchLang">${t('EN','DE')}</button><button data-act="return">${t('Zurück','Back')}</button></div>
  <div id="wall"></div><div id="pager"></div></div>`
  updateFeed(token?.toUpperCase())
@@ -88,17 +110,18 @@ async function updateFeed(add){
    rankList=next
   }
   const old=watchList
-  watchList=result.sessions.sort((a,b)=>a.ref.localeCompare(b.ref))
+  broadcastList=result.sessions.sort((a,b)=>a.ref.localeCompare(b.ref))
+  watchList=broadcastList.filter(m=>!hiddenRefs.has(m.ref))
   drawWall()
   if(!showRanks)for(const match of watchList){
    const prev=old.find(x=>x.ref===match.ref)
    const tile=document.querySelector('[data-ref="'+match.ref+'"]')
-   if(prev&&tile)animateActions(prev,match,tile)
+   if(prev&&tile){animateActions(prev,match,tile);if(focusRef||watchList.length===1)sound.events(prev,match)}
   }
  }catch{
   if(watching&&gen===watchGeneration)$('tvStatus').textContent=t('Verbindung wird erneuert …','Reconnecting …')
  }finally{
-  if(watching&&gen===watchGeneration)watchTimer=setTimeout(()=>updateFeed(),showRanks?4500:1800)
+  if(watching&&gen===watchGeneration)watchTimer=setTimeout(()=>updateFeed(),showRanks?4500:1800/Math.max(1,...watchList.map(m=>m.stage==='fight'&&m.turn>=m.players.length?m.enemySpeed||1:1)))
  }
 }
 function broadcastTile(m){
@@ -113,13 +136,13 @@ function broadcastTile(m){
   return `<div class="tvfighter ${active?'now':''} ${p.hp===0?'fallen':''}" data-fx="${foes?'f':'p'}${i}">
   <div class="tvface">${foes?monster(p):portrait(p.avatar)}</div><div class="tvlabel"><strong>${name}</strong>
   ${quest?'<meter max="'+p.max+'" value="'+p.hp+'"></meter>':''}
-  <span>${quest?p.hp+'/'+p.max+' ♥ · '+(foes?p.powers.map(id=>names()[id]).join(', '):fields()[0][1].split(' ')[+p.avatar[0]]):p.score+' P.'}</span></div></div>`
+  <span>${quest?p.hp+'/'+p.max+' ♥ · '+(foes?t('Gegner','Enemy'):fields()[0][1].split(' ')[+p.avatar[0]]):p.score+' P.'}</span>${quest?'<div class="tvhand">'+(foes?p.powers:p.ready).map(c=>mini(c,p.magic,'',foes)).join('')+'</div>':''}</div></div>`
  }).join('')
  return `<article tabindex="0" role="button" class="broadcast" data-act="focus:${m.ref}" data-ref="${m.ref}">
  <div class="tvhead">${title}<span>${m.visible?'● LIVE':t('Privat','Private')} · ${m.round}/${m.rounds}${quest?' · '+m.points+' P.':''}</span></div>
- ${quest?`<div class="panorama" style="background-position:center ${m.zone*25}%">${zones()[m.zone]} · ${m.boss?'Boss · ':''}${stage[m.stage]}</div>`:''}
+ ${quest?`<div class="panorama" style="background-position:center ${m.zone*25}%">${travel(m)} · ${m.boss?'Boss · ':''}${stage[m.stage]}${m.difficulty==='adaptive'?t(' · Adaptiv',' · Adaptive'):''}</div>`:''}
  <div class="duel"><div>${rows(m.players,false)}</div>${quest?'<div>'+rows(m.foes,true)+'</div>':''}</div>
- ${rolling?`<div class="tvturn">${actor} · ${m.dice.length?m.dice.map(die).join(''):t('am Zug','playing')}</div><div class="strip">${Array.from({length:m.size},(_,i)=>'<span class="'+(m.tiles.includes(i+1)?'open':'')+'">'+(i+1)+'</span>').join('')}</div>`:''}
+ ${rolling?`<div class="tvturn">${actor} ${quest&&m.turn>=m.players.length?(m.enemySpeed||1)+'×':''} · ${m.dice.length?m.dice.map(die).join(''):t('am Zug','playing')}</div><div class="strip">${Array.from({length:m.size},(_,i)=>'<span class="'+(m.tiles.includes(i+1)?'open':'')+'">'+(i+1)+'</span>').join('')}</div>`:''}
  </article>`
 }
 function drawWall(){
@@ -139,10 +162,12 @@ function drawWall(){
  wall.className=showRanks?'tvRanks':''
  wall.style.setProperty('--across',across)
  wall.style.setProperty('--down',down)
- const markup=showRanks?rankMarkup(rankList):subset.map(broadcastTile).join('')||'<div class="waiting"><h2>'+t('Keine laufenden Partien','No active games')+'</h2>'+t('Öffentliche Spiele erscheinen hier automatisch. Private Spiele kannst du über + Code hinzufügen.','Public games appear here automatically. Add a private one with + Code.')+'</div>'
+ const markup=showRanks?rankMarkup(rankList):subset.map(broadcastTile).join('')||'<div class="waiting"><h2>'+(broadcastList.length?t('Keine Partie ausgewählt','No games selected'):t('Keine laufenden Partien','No active games'))+'</h2>'+t('Öffentliche Spiele erscheinen hier automatisch. Private Spiele kannst du über + Code hinzufügen.','Public games appear here automatically. Add a private one with + Code.')+'</div>'
  if(wall._last!==markup){
   const scroll=wall.scrollTop
+  const expanded=[...wall.querySelectorAll('details[open]')].map(d=>d.dataset.rank)
   wall.innerHTML=markup;wall._last=markup
+  for(const d of wall.querySelectorAll('details'))d.open=expanded.includes(d.dataset.rank)
   if(active)wall.querySelector('[data-ref="'+active+'"]')?.focus({preventScroll:true})
   wall.scrollTop=scroll
  }
@@ -158,6 +183,8 @@ function watchAction(a){
   document.body.classList.remove('watching')
   headerControls();home();return
  }
+ if(a==='filter')return pickSessions()
+ if(a==='audio')return sound.open()
  if(a==='expand'){
   if(document.fullscreenElement)return document.exitFullscreen()
   if(document.documentElement.requestFullscreen)return document.documentElement.requestFullscreen().catch(()=>notice(t('Vollbild nicht verfügbar','Full screen unavailable')))

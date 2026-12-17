@@ -33,17 +33,24 @@ function teamData(){
  if($('mode')?.value!=='1')return {}
  const team={name:$('team').value.trim(),flag:+$('flag').value,color:+$('color').value}
  localStorage.hortTeam=JSON.stringify(team)
- return {team,orderMode:$('orderMode').value==='1'?'zone':'fixed'}
+ return {team,difficulty:$('difficulty').value==='1'?'adaptive':'easy',orderMode:$('orderMode').value==='1'?'zone':'fixed'}
 }
 function modeForm(){
  let saved={}
  try{saved=JSON.parse(localStorage.hortTeam||'{}')}catch{}
- return choose('mode',t('Spielmodus','Mode'),[t('Würfelpartie','Dice game'),t('Kampagne · 20 Kämpfe','Campaign · 20 battles')])+
- '<div id="company">'+choose('orderMode',t('Würfelreihenfolge der Gruppe','Party turn order'),[t('Fest · nach Beitritt','Fixed · joining order'),t('Pro Zone neu auslosen','Shuffle each zone')])+'<label>'+t('Gruppenname','Team name')+'<input maxlength="28" id="team"></label>'+row(choose('flag',t('Banner','Banner'),emblems,saved.flag),choose('color',t('Farbe','Colour'),t('Rot Grün Blau Violett Ocker Schwarz','Red Green Blue Purple Ochre Black').split(' '),saved.color))+'<div id="sample"></div></div>'
+ return '<div class="modes">'+button('mode0',t('⚄ Würfelpartie','⚄ Dice game'))+button('mode1',t('⚔ Kampagne','⚔ Campaign'))+'</div><div hidden>'+choose('mode',t('Spielmodus','Mode'),[t('Würfelpartie','Dice game'),t('Kampagne · 20 Kämpfe','Campaign · 20 battles')])+'</div>'+
+ '<div id="company">'+choose('difficulty',t('Schwierigkeit','Difficulty'),[t('Einfach','Easy'),t('Adaptiv','Adaptive')])+'<p id="adaptiveInfo"></p>'+choose('orderMode',t('Würfelreihenfolge der Gruppe','Party turn order'),[t('Fest · nach Beitritt','Fixed · joining order'),t('Pro Zone neu auslosen','Shuffle each zone')])+'<label>'+t('Gruppenname','Team name')+'<input maxlength="28" id="team"></label>'+row(choose('flag',t('Banner','Banner'),emblems,saved.flag),choose('color',t('Farbe','Colour'),t('Rot Grün Blau Violett Ocker Schwarz','Red Green Blue Purple Ochre Black').split(' '),saved.color))+'<div id="sample"></div></div>'
 }
 function modeChange(){
  const on=$('mode').value==='1'
+ document.querySelectorAll('.modes button').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===+on)))
  $('company').hidden=!on
+ $('difficulty').onchange=()=>{
+  const el=$('adaptiveInfo')
+  el.hidden=$('difficulty').value!=='1'
+  el.textContent=t('Zone 1 bleibt gleich. Ab Zone 2 passen sich Gegner und Bossbegleiter an. Bis zu 1,95 × XP und Punkte.','Zone 1 stays the same. From zone 2, foes and boss allies adapt. Earn up to 1.95× XP and points.')
+ }
+ $('difficulty').onchange()
  $('rounds').parentElement.hidden=on
  if(!$('team').value){
   try{$('team').value=JSON.parse(localStorage.hortTeam||'{}').name||'Drachenbund'}catch{$('team').value='Drachenbund'}
@@ -52,16 +59,39 @@ function modeChange(){
  $('color').onchange=$('flag').onchange=preview;preview()
 }
 const banner=g=>`<div class="standard"><span style="background-color:${colors[g.color]}">${emblems[g.flag]}</span>${g.name}</div>`
-const briefing=()=>'<p>'+fields()[0][1].split(' ')[+hero[0]]+' · '+orderLabel()+'</p><p>'+t('Eine zufällige Startkarte aus ','One random starter from ')+starterPools[+hero[0]].map(c=>names()[c]).join(' · ')+'</p><p>'+t('Kooperative Kampagne · 5 Zonen, 20 Kämpfe. Deine Gattung ist für die Partie festgelegt.','Co-op campaign · 5 zones, 20 battles. Your ancestry is locked for this game.')+'</p>'
+const difficultyName=()=>s.difficulty==='adaptive'?t('Adaptiv','Adaptive'):t('Einfach','Easy')
+function challengeInfo(){
+ if(s.difficulty!=='adaptive')return ''
+ const plan=s.plan
+ const boost=plan?(' · '+(plan.factor/100).toLocaleString(t('de','en'))+'× XP + '+t('Punkte','points')):''
+ const edge=plan?.edge&&s.attempt<=plan.edgeCycles&&s.stage==='fight'
+ return '<div class="challenge">'+difficultyName()+boost+(edge?t(' · Gegner: −',' · Enemies: −')+plan.edge+t(' Restpunkte im Schnitt',' average remainder'):'')+'</div>'
+}
+const briefing=()=>'<p>'+difficultyName()+' · '+fields()[0][1].split(' ')[+hero[0]]+' · '+orderLabel()+'</p><p>'+t('Eine zufällige Startkarte aus ','One random starter from ')+starterPools[+hero[0]].map(c=>names()[c]).join(' · ')+'</p><p>'+t('Kooperative Kampagne · 5 Zonen, 20 Kämpfe. Bis zum Spielstart kannst du deine Figur ändern.','Co-op campaign · 5 zones, 20 battles. Edit your character until the game starts.')+'</p>'
 async function leaderboard(){
  try{
  const list=await (await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'ranking'})})).json()
+ rankList=list
+ rankTab=s?(s.team?s.difficulty||'easy':'classic'):''
  $('info').innerHTML='<h2>'+t('Ewige Bestenliste','All-time leaderboard')+'</h2>'+rankMarkup(list)+'<form method="dialog"><button>'+t('Schließen','Close')+'</button></form>'
  $('info').showModal()
+ const timer=setInterval(async()=>{
+  if(!$('info').open||!$('info').querySelector('.ranks')){clearInterval(timer);return}
+  try{
+   const next=await spectatorRequest('ranking')
+   const box=$('info').querySelector('.ranks')
+   if(!box||!$('info').open||JSON.stringify(rankList)===JSON.stringify(next))return
+   const expanded=[...box.querySelectorAll('details[open]')].map(d=>d.dataset.rank)
+   rankList=next
+   box.outerHTML=rankMarkup(next)
+   for(const d of $('info').querySelectorAll('[data-rank]'))d.open=expanded.includes(d.dataset.rank)
+  }catch{}
+ },4500)
+ $('info').addEventListener('close',()=>clearInterval(timer),{once:true})
  }catch{notice(t('Bestenliste nicht erreichbar','Leaderboard unavailable'))}
 }
 function campaignRules(){
- return '<h2>'+t('Kampagne','Campaign')+'</h2>'+t(
+ return '<h2>'+t('Adaptiv','Adaptive')+'</h2><p>'+t('Nach der ersten Zone zählen Gesundheit, Attribute, einsatzbereite Karten und die letzten drei Kämpfe. Bosse bekommen Begleiter. Bei den letzten beiden Bossen kann der gegnerische Schnitt in den ersten ein bis zwei Durchgängen sinken. Der Faktor erhöht XP und Rangpunkte. Gold bleibt beim Grundwert.','After zone one, health, stats, ready cards and the last three battles affect enemies. Bosses gain allies. The final two bosses may reduce their side’s average for one or two cycles. XP and rank points are multiplied. Gold stays at base value.')+'</p>'+'<h2>'+t('Kampagne','Campaign')+'</h2>'+t(
  '<p>Besiegt als Gruppe fünf Zonen mit je drei Begegnungen und einem Boss. Jeder Lebende und jeder Gegner spielt ein eigenes Brett. Der niedrigere Mittelwert der Restpunkte gewinnt. Gleichstand zählt für euch. Bei einer Niederlage erleiden alle Lebenden Schaden und der Kampf geht weiter. Geschlossene Klappen verursachen abhängig von der Kraft direkten Schaden. Ihr siegt auch, wenn alle Gegner fallen.</p><p>Karten sind auch im fremden Zug spielbar. Erst Mitglied oder Gegner wählen, dann Spielen. ✦ gibt die Stärke an. ✓ markiert verbrauchte Karten, ☠ einen Fluch und ❄ einen einzelnen Würfel. Jede Karte lädt sich erst beim Zonenwechsel wieder auf. Gefallene schauen zu. Die Leitung kann ihre Karten weitergeben. Wiederbelebung stellt die alte Hand wieder her.</p><p>Pro gefallenen Gegner gibt es zwei Karten, pro ausgewürfelten Gegner eine. Die Leitung teilt sie im Beutefenster über das ausgewählte Mitglied zu. Am Händler kauft die Leitung für die Gruppe mit Gold ◆ oder steigert Attribute für jeweils 30 persönliche XP. Goldtausch erhöht den Rang. Bei vollständiger Niederlage oder nach dem letzten Boss endet die Reise.</p>',
  '<p>Clear five regions with three encounters and a boss each. Each living hero and foe plays a separate board. The lower average remaining total wins, with ties going to your party. A loss damages all survivors and starts another cycle. Closing tiles also deals damage based on strength. Killing all foes wins the battle too.</p><p>Use cards even on other turns. Choose an ally or foe, then Play. ✦ marks power, ✓ spent cards, ☠ a curse and ❄ one die. Each card recharges in the next region. Fallen heroes spectate. The host can redistribute their cards. Revival restores the original hand.</p><p>Earn two cards per slain foe or one per foe beaten on dice. The host assigns loot to the selected ally. At merchants the host spends gold ◆ or upgrades stats with 30 personal XP. Convert gold to rank points. The journey ends when all fall or the last boss is beaten.</p>')
 }
@@ -77,16 +107,23 @@ function landscape(){
  }).join('')}</div>`
 }
 const qb=(a,label,cls='',disabled=false)=>button('q:'+a,label,cls,disabled)
+function enemyPace(){
+ const speed=s.enemySpeed??1
+ const label=t('Gegnertempo','Enemy speed')
+ const canEdit=!s.me||s.players[s.me].hp>0
+ return '<div class="pace" role="group" aria-label="'+label+'"><span>'+label+'</span>'+
+ [1,2,3,4].map(n=>'<button data-act="speed'+n+'" aria-pressed="'+(speed===n)+'" '+(canEdit?'':'disabled')+'>'+n+'×</button>').join('')+'</div>'
+}
 function combat(){
  const mine=s.me===s.turn, ally=s.turn<s.players.length, who=ally?s.players[s.turn].name:enemies()[s.foes[s.turn-s.players.length].kind]
  const ice=ally?s.players[s.turn].ice:s.foes[s.turn-s.players.length].ice
  const one=ice||s.rule==='free'||(s.rule==='classic'&&Math.max(...s.tiles)<=6)
  const rolled=s.dice.length
  return `<div class="arena"><h2>${mine?t('Du bist am Zug','Your turn'):who+' · '+t('am Zug','playing')}</h2>
- <small>${t('Durchgang','Cycle')} ${s.attempt} · ${t('Offen','Open')} ${sum(s.tiles)} ${ally&&s.players[s.turn].discount?' −'+s.players[s.turn].discount:''} ${ice?'❄':''}</small>
+ ${attackBar()}<small>${t('Durchgang','Cycle')} ${s.attempt} · ${t('Offen','Open')} ${sum(s.tiles)} ${ally&&s.players[s.turn].discount?' −'+s.players[s.turn].discount:''} ${ice?'❄':''}</small>
  <div class="board" style="--n:${s.size};--m:${s.size===9?3:s.size/2}">${Array.from({length:s.size},(_,i)=>button('tile'+(i+1),i+1,'tile'+(!s.tiles.includes(i+1)?' down':pick.includes(i+1)?' on':''),!mine||!rolled||s.blocked||!s.tiles.includes(i+1))).join('')}</div>
  ${rolled?'<div class="dice">'+s.dice.map(die).join('')+'</div><p>'+t('Wurf ','Roll ')+sum(s.dice)+(s.blocked?t(' · Kein Zug möglich',' · No moves left'):'')+'</p>':''}
- ${mine?(rolled?(s.blocked?button('next',t('Zug beenden','End turn'),'gold'):button('close','…','gold')):row(one?button('one',t('1 Würfel','1 die'),'gold'):'',ice?'':button('two',t('2 Würfel','2 dice'),'gold'))):ally&&!s.me?button('skip',t('Überspringen','Skip'),'slim'):!ally?t('Gegner würfelt automatisch','Opponent rolls automatically'):''}</div>`
+ ${mine?(rolled?(s.blocked?button('next',t('Zug beenden','End turn'),'gold'):button('close','…','gold')):row(one?button('one',t('1 Würfel','1 die'),'gold'):'',ice?'':button('two',t('2 Würfel','2 dice'),'gold'))):ally&&!s.me?button('skip',t('Überspringen','Skip'),'slim'):!ally?enemyPace():''}</div>`
 }
 function explain(c,magic){
  const m=magic,h=Math.floor(m/2)
@@ -136,7 +173,7 @@ function icon(name){
  const d={give:'M3 12h17m-7-7 7 7-7 7',swap:'M3 7h17l-4-4M21 17H4l4 4',discard:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',use:'m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z'}[name]
  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>'
 }
-const allyPicker=()=>choose('target',t('Mitglied','Ally'),s.players.map(p=>p.name+' · '+p.hp+'/'+p.max+' ♥'),s.me)
+const allyPicker=()=>choose('target',t('Mitglied','Ally'),s.players.map(p=>p.name+' · '+p.hp+'/'+p.max+' ♥ · '+traits(p)),s.me)
 function equipment(){
  const host=s.me===0
  const hand=(p,i)=>p.hand.map(([c,used],k)=>{
@@ -152,10 +189,10 @@ function equipment(){
  const [a,,b,,x,y]=s.offer
  offer='<p>'+s.players[a].name+' · '+names()[x[0]]+' ⇄ '+s.players[b].name+' · '+names()[y[0]]+'</p>'+(b===s.me?qb('accept',t('Annehmen','Accept'),'slim'):'')+([a,b].includes(s.me)?qb('decline',t('Abbrechen','Cancel'),'slim'):'')
  }
- return offer+'<div id="targets"></div><div class="targetbar">'+allyPicker()+(s.stage==='fight'?choose('enemy',t('Gegner','Opponent'),s.foes.map((f,i)=>(i+1)+' · '+enemies()[f.kind]+' · '+f.hp+'/'+f.max+' ♥'),s.foes.findIndex(f=>f.hp)):'')+
+ return offer+'<details id="attributeInfo"><summary>'+t('Wie wirken Kraft und Magie?','How do stats work?')+'</summary>'+attributeHelp(s.players[s.me])+'</details><div id="targets"></div><div class="targetbar">'+allyPicker()+(s.stage==='fight'?choose('enemy',t('Gegner','Opponent'),s.foes.map((f,i)=>(i+1)+' · '+enemies()[f.kind]+' · '+f.hp+'/'+f.max+' ♥'),s.foes.findIndex(f=>f.hp)):'')+
  (s.players.length>1?choose('other',t('Tauschkarte','Trade for'),[]):'')+'</div>'+
  '<p>'+t('Ziel oben wählen. Für einen Tausch Mitglied und gewünschte Karte auswählen.','Choose a target above. To trade, select a partner and their card.')+'</p>'+
- s.players.map((p,i)=>`<details id="hand${i}" ${i===s.me||(!p.hp&&host)?'open':''}><summary>${p.name} · ${p.hand.length}/10 ${p.hp?'':t('Gefallen','Fallen')}</summary><div class="cards">${hand(p,i)}</div></details>`).join('')
+ s.players.map((p,i)=>`<details id="hand${i}" ${i===s.me||(!p.hp&&host)?'open':''}><summary>${p.name} · ${traits(p)} · ${p.hand.length}/10 ${p.hp?'':t('Gefallen','Fallen')}</summary><div class="cards">${hand(p,i)}</div></details>`).join('')
 }
 function tradeOptions(){
  targetHeads()
@@ -165,7 +202,7 @@ function tradeOptions(){
 function merchant(){
  if(s.me)return '<p>'+t('Die Spielleitung kauft für das gewählte Mitglied ein.','The host buys for the selected ally.')+'</p>'
  return '<h3>'+t('Händler · Ziel oben wählen','Merchant · choose recipient above')+'</h3>'+
- choose('goods',t('Karte','Card'),names().map((x,i)=>x+' · '+powers[i]+'✦ · '+15*powers[i]+' ◆'))+
+ '<label>'+t('Karte','Card')+'<select id="goods">'+names().map((_,i)=>i).filter(i=>powers[i]<=s.zone+2).sort((a,b)=>powers[a]-powers[b]).map(i=>'<option value="'+i+'">'+powers[i]+'✦ · '+names()[i]+' · '+15*powers[i]+' ◆</option>').join('')+'</select></label>'+
  '<div class="stats" id="product"></div>'+row(qb('buy:card',t('Karte kaufen','Buy card')),qb('buy:potion',t('Trank +35 ♥ · 15 ◆','Potion +35 ♥ · 15 ◆')))+
  ['str','magic','max'].map((x,i)=>row(qb('buy:'+x,[t('Kraft','Strength'),t('Magie','Magic'),'♥'][i]+' +'+[2,2,15][i]+' · 45 ◆'),qb('buy:'+x+':xp','30 XP '+t('einsetzen','instead')))).join('')+
  qb('buy:points',t('10 Gold in 5 Punkte tauschen','Trade 10 gold for 5 points'))
@@ -182,7 +219,7 @@ function rosterSide(right){
  const who=right?(i+1)+'. '+enemies()[p.kind]:(pos+1)+'. '+p.name+(s.me===i?t(' (du)',' (you)'):'')
  const title=right?p.powers.map(c=>names()[c]).join(', ')||'—':fields()[0][1].split(' ')[+p.avatar[0]]
  const active=s.stage==='fight'&&s.turn===(right?i+s.players.length:i)
- return `<div data-fx="${right?'f':'p'}${i}" ${right?'data-foe="'+i+'" role="button" tabindex="0" aria-haspopup="dialog"':''} class="unit ${active?'acting':''} ${!p.hp?'fallen':''}">
+ return `<div data-fx="${right?'f':'p'}${i}" ${right?'data-foe="'+i+'" role="button" tabindex="0" aria-haspopup="dialog"':''} class="unit ${s.stage==='fight'&&right===(s.turn<s.players.length)&&s.aim===i?'marked':''} ${active?'acting':''} ${!p.hp?'fallen':''}">
  ${right?monster(p):portrait(p.avatar)}
  <div><strong title="${who}">${who}</strong><span title="${title}">${title}</span></div>
  <div class="vital"><meter min="0" max="${p.max}" value="${p.hp}"></meter>${p.hp}/${p.max} ♥ ${p.ward?'⛨':''}${p.ice?'❄':''}${p.curse?'☠':''}${p.armor?' ⛨'+p.armor:''}${p.bonus?' +'+p.bonus:''}</div>
@@ -208,36 +245,36 @@ function stats(){
 }
 function questView(){
  $('powerTip')?.remove()
- const stage=s.stage,host=!s.me,end=['lost','won'].includes(stage),fight=stage==='fight'
+ const stage=s.stage,host=!s.me,end=['lost','won','aborted'].includes(stage),fight=stage==='fight'
  const state=Object.fromEntries([...app.querySelectorAll('select,details')].map(el=>[el.id,el.tagName==='DETAILS'?el.open:el.value]))
  const fresh=scene!==s.code+stage+s.round
  scene=s.code+stage+s.round
  if(fresh)pane=0
  const oldScroll=[...app.querySelectorAll('[id]')].map(el=>[el.id,el.scrollTop,el.scrollLeft])
- const mainTitle=({map:t('Reise','Travel'),fight:t('Kampf','Battle'),loot:t('Beute','Loot'),shop:t('Händler','Shop'),won:t('Sieg','Victory'),lost:t('Ende','Result')})[stage]
+ const mainTitle=({aborted:t('Abbruch','Aborted'),map:t('Reise','Travel'),fight:t('Kampf','Battle'),loot:t('Beute','Loot'),shop:t('Händler','Shop'),won:t('Sieg','Victory'),lost:t('Ende','Result')})[stage]
  const titles=[mainTitle,t('Karten','Cards')+(s.offer?' •':''),t('Welt','World'),t('Menü','Menu')]
  const nav=titles.map((label,i)=>end&&i===1?'':qb('panel:'+i,label,i===pane?'selected':'')).join('')
  let main=''
  const target=choose('award',t('Mitglied','Ally'),s.players.map(p=>p.name+' · '+p.hp+' ♥ · '+p.xp+' XP'),s.players.findIndex(p=>p.hp))
- if(fight)main='<div class="battle">'+rosterSide(false)+combat()+rosterSide(true)+'</div>'
+ if(fight)main='<div class="battle">'+rosterSide(false)+combat()+rosterSide(true)+'</div>'+quickHand()
  if(stage==='map')main='<p>'+groupOrder().map(i=>s.players[i].name).join(' → ')+'</p>'+(host?qb('depart',t('Zum Kampf','Enter battle'),'gold'):t('Warte auf die Spielleitung','Waiting for host'))
- if(stage==='loot')main='<h2>'+t('Sieg · Beute','Victory · Loot')+' · +'+s.earned+' P. · +'+s.earned+' ◆</h2>'+(host?target:'')+'<div class="rewards">'+s.loot.map((c,i)=>`<div>${art(c)}<strong>${names()[c]}</strong><p>${explain(c,s.players[s.me].magic)}</p>${host?qb('assign:0:'+i,t('Zuteilen','Assign'),'slim'):''}</div>`).join('')+'</div>'
+ if(stage==='loot')main='<h2>'+t('Sieg · Beute','Victory · Loot')+' · +'+s.earned+' P. · +'+(s.earnedGold??s.earned)+' ◆'+(s.earnedXP?' · +'+s.earnedXP+' XP':'')+'</h2>'+(host?target:'')+'<div class="rewards">'+s.loot.map((c,i)=>`<div>${art(c)}<strong>${names()[c]}</strong><p>${explain(c,s.players[s.me].magic)}</p>${host?qb('assign:0:'+i,t('Zuteilen','Assign'),'slim'):''}</div>`).join('')+'</div>'
  if(stage==='shop')main=(s.round===20?'<h2>'+t('Kampagne gewonnen','Campaign won')+'</h2>':'')+(host?target:'')+merchant()
- if(end)main='<h2>'+ (stage==='won'?t('Kampagne gewonnen','Campaign won'):t('Gruppe gefallen','Party defeated'))+'</h2>'+button('ranking',t('Bestenliste','Leaderboard'))+button('leave',t('Hauptmenü','Main menu'))
+ if(end)main='<h2>'+ (stage==='aborted'?t('Reise abgebrochen','Campaign aborted'):stage==='won'?t('Kampagne gewonnen','Campaign won'):t('Gruppe gefallen','Party defeated'))+'</h2>'+button('ranking',t('Bestenliste','Leaderboard'))+button('leave',t('Hauptmenü','Main menu'))
  const world=pane===2||(!pane&&stage==='map')
  const footer=host&&['loot','shop'].includes(stage)?qb('continue',stage==='loot'&&s.boss?t('Zum Händler','Merchant'):s.round===20?t('Abschließen','Finish'):t('Weiterreisen','Travel onward'),'gold'):''
  const message=s.log.slice(0,2).map(logLine).join(' · ')
- app.innerHTML=`<section class="quest"><div class="heading">${banner(s.team)}<div>${zones()[s.zone]} · ${s.round}/20${s.boss?' · Boss':''}</div><div>${s.points} P. · ${s.gold} ◆</div></div>
- <nav>${nav}</nav><div id="bodyPanel">
+ app.innerHTML=`<section class="quest"><div class="heading">${banner(s.team)}<div>${travel(s)}${s.boss?' · Boss':''}</div><div>${s.points} P. · ${s.gold} ◆</div></div>
+ ${challengeInfo()}<nav>${nav}</nav><div id="bodyPanel">
  ${world?'<div id="pan">'+landscape()+'</div><p class="hint">↔ '+t('Karte wischen','Swipe map')+'</p>':''}
  <div ${pane?'hidden':''}>${main}${footer}</div>
  <div ${pane!==1?'hidden':''}>${end?'':equipment()}</div>
  <div ${pane!==2&&!(stage==='map'&&!pane)?'hidden':''}>${stats()}${threats()}</div>
- <div ${pane!==3?'hidden':''}><small>Session · ${s.code}</small>${button("watchInvite",t("Für Zuschauer teilen","Share with spectators"))}${row(button('ranking',t('Bestenliste','Leaderboard')),button('leave',t('Hauptmenü','Main menu')))}<h3>${t('Chronik','History')}</h3>${s.log.map(logLine).join('<br>')}</div>
+ <div ${pane!==3?'hidden':''}><small>Session · ${s.code}</small>${host&&!end&&s.round<=(stage==='loot'||stage==='shop'?19:20)?button('save',t('Speichern & pausieren','Save & pause'),'gold')+abortButton():''}${button("watchInvite",t("Für Zuschauer teilen","Share with spectators"))}${row(button('ranking',t('Bestenliste','Leaderboard')),button('leave',t('Hauptmenü','Main menu')))}<h3>${t('Chronik','History')}</h3>${historyGroups()}</div>
  </div>${message&&pane!==3?'<div class="summary">'+message+'</div>':''}</section>`
  for(const el of app.querySelectorAll('details'))if(el.id in state)el.open=state[el.id]
  for(const id of ['target','enemy','goods','award']){
-  if($(id)&&state[id]!==undefined&&$(id).options[state[id]])$(id).value=state[id]
+  if($(id)&&state[id]!==undefined&&Array.from($(id).options).some(o=>o.value===state[id]))$(id).value=state[id]
  }
  if($('target')){
   $('target').onchange=tradeOptions;if($('enemy'))$('enemy').onchange=targetHeads;tradeOptions()
@@ -259,6 +296,7 @@ function questView(){
   const area=unit.parentElement
   area.scrollTop=unit.offsetTop-area.offsetTop
  }
+ if($('aim'))$('aim').onchange=()=>request('aim',{enemy:+$('aim').value})
  mountHints()
  previousActor=s.code+':'+s.turn
 }

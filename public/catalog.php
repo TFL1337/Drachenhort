@@ -37,9 +37,11 @@ const SPELLS=[
     ["Sonnenbrand","Solar flare",3,"Zerstört den Schild eines Gegners und verursacht {22h} Schaden.","Destroy one enemy shield and deal {22h} damage."],
     ["Zeitglas","Hourglass",3,"Senkt die Restpunkte des aktuellen Gruppenbretts um bis zu 12 und gibt dem aktiven Mitglied 6 Rüstung.","Reduce the active allied board score by up to 12 and grant the active ally 6 armour."]
 ];
+// HP, strength and magic in the same ancestry order as STARTERS.
+const HERO_STATS=[[120,9,1],[96,5,8],[108,6,5],[92,4,10],[132,7,2]];
 const STARTERS=[[6,15,16],[1,17,18],[2,19,20],[0,21,22],[2,23,24]];
 define('POWER',array_column(SPELLS,2));
 if(realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__){
     header('Content-Type: application/javascript; charset=utf-8');
-    echo 'const spellBook=',json_encode(SPELLS),', starterPools=',json_encode(STARTERS),';';
+    echo 'const spellBook=',json_encode(SPELLS),', starterPools=',json_encode(STARTERS),', heroStats=',json_encode(HERO_STATS),';';
 }

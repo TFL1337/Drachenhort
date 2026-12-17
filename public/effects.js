@@ -26,9 +26,9 @@ function mountHints(){
   tip.style.top=Math.max(6,Math.min(innerHeight-tip.offsetHeight-8,r.top))+'px'
  }
  document.querySelectorAll('.unit[data-foe]').forEach(el=>{
-  el.onpointerenter=e=>{if(e.pointerType==='mouse')show(el)}
+  el.onpointerenter=e=>{if(e.pointerType==='mouse'&&!document.querySelector('dialog[open]'))show(el)}
   el.onpointerleave=el.onblur=hide
-  el.onfocus=()=>show(el)
+
   el.onclick=()=>{hide();peekEnemy(+el.dataset.foe)}
   el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}if(e.key==='Escape')hide()}
  })
@@ -38,14 +38,12 @@ function mountHints(){
   if(!s.foes[box.dataset.foe])box.close()
   else box.innerHTML=powerInfo(+box.dataset.foe)+'<form method="dialog"><button>'+t('Schließen','Close')+'</button></form>'
  }
- const hover=document.querySelector('.unit[data-foe]:hover')
- if(hover&&matchMedia('(hover:hover)').matches)show(hover)
 }
 function targetHeads(){
  const holder=$('targets')
  if(!holder)return
  const p=s.players[+$('target').value],i=+$('enemy')?.value,f=s.foes[i]
- holder.innerHTML='<div data-fx="p'+$('target').value+'">'+portrait(p.avatar)+p.hp+'/'+p.max+' ♥</div>'+(f?'<div data-fx="f'+i+'">'+monster(f)+f.hp+'/'+f.max+' ♥</div>':'')
+ holder.innerHTML='<div data-fx="p'+$('target').value+'">'+portrait(p.avatar)+p.hp+'/'+p.max+' ♥ · '+traits(p)+'</div>'+(f?'<div data-fx="f'+i+'">'+monster(f)+f.hp+'/'+f.max+' ♥</div>':'')
 }
 function animateActions(old,next,root){
  if(!old||old.round!==next.round||old.rev>=next.rev||!next.effects)return

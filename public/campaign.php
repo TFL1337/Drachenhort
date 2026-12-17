@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/board.php';
 require_once __DIR__.'/spells.php';
+require_once __DIR__.'/adaptive.php';
 
 // Keep seat numbers stable for host rights, transfers and reconnects.
 function zoneOrder(&$s){
@@ -22,6 +23,8 @@ function initTeam(&$s,$q){
  $s['team']=['name'=>trim($team['name']),'flag'=>$team['flag'],'color'=>$team['color']];
  $s['orderMode']=$q['orderMode']??'fixed';
  check(in_array($s['orderMode'],['fixed','zone'],true));
+ $s['difficulty']=$q['difficulty']??'easy';
+ check(in_array($s['difficulty'],['easy','adaptive'],true));
  $s['rounds']=20;
  $s['run']=bin2hex(random_bytes(12));
  $s['points']=$s['gold']=0;
@@ -33,7 +36,7 @@ function recordEvent(&$s,...$entry){
 }
 function equipHero(&$p){
  $race=(int)$p['avatar'][0];
- [$max,$str,$magic]=[[120,9,1],[96,5,8],[108,6,5],[92,4,10],[132,7,2]][$race];
+ [$max,$str,$magic]=HERO_STATS[$race];
  $card=STARTERS[$race][random_int(0,2)];
  $p['starter']=$card;
  $p+=compact('max','str','magic')+['hp'=>$max,'xp'=>0,'hand'=>[[$card,false]],'ghost'=>[]];
@@ -45,6 +48,7 @@ function journey(&$s){
  $s['foes']=$s['loot']=[];
  $s['zone']=intdiv($s['round']-1,4);
  $s['boss']=$s['round']%4===0;
+ unset($s['plan']);
  if($s['round']%4===1){
   zoneOrder($s);
   foreach($s['players'] as &$p){
@@ -54,16 +58,22 @@ function journey(&$s){
 }
 function encounter(&$s){
  $z=$s['zone'];
- $n=$s['boss']?1:random_int(1,[2,2,4,3,5][$z]);
- $kind=$z+($s['boss']?5:0);
+ $plan=$s['plan']=encounterPlan($s);
+ $n=$s['boss']?1+$plan['guards']:random_int(1,[2,2,4,3,5][$z]);
+ $partySize=count(living($s['players']));
  $s['stage']='fight';
  $s['effects']=[];
  $s['attempt']=1;
  $s['result']=null;
  $s['earned']=0;
  for($i=0;$i<$n;$i++){
-  $max=($s['boss']?42+12*$z:16+6*$z)+5*(count(living($s['players']))-1);
+  $leader=$s['boss']&&$i===0;
+  $kind=$leader?$z+5:$z;
+  $max=($leader?42+12*$z:16+6*$z)+5*($partySize-1);
+  if(!$s['boss']||$leader)$max+=(int)$plan['hpBoost'];
   $powers=[[],[6],[7],[8],[9],[10],[11],[12],[13],[14,10]][$kind];
+  if($leader)$powers=array_merge($powers,$plan['extra']);
+  elseif($s['boss']&&$i>$plan['armed'])$powers=[];
   $s['foes'][]=compact('kind','max','powers')+['hp'=>$max,'used'=>[],'ice'=>false,'ward'=>false];
  }
  foreach($s['players'] as &$p){$p['curse']=false;$p['ice']=false;$p['ward']=false;$p['bonus']=$p['armor']=$p['discount']=0;}
@@ -72,8 +82,10 @@ function encounter(&$s){
 function cycleStart(&$s){
  $s['order']??=array_keys($s['players']);
  $s['turn']=array_values(array_intersect($s['order'],living($s['players'])))[0];
+ $s['strikes']=[];
  $s['friendly']=$s['hostile']=[];
  resetBoard($s);
+ selectTarget($s);
 }
 function hurt(&$s,$side,$i,$amount){
  $v=&$s[$side][$i];
@@ -104,13 +116,39 @@ function resolveFight(&$s,$wonRoll=false){
  if(!$wonRoll&&living($s['foes']))return false;
  foreach(living($s['foes']) as $i)dropLoot($s,$i,1);
  $s['earned']=max(10,30+10*$s['zone']+($s['boss']?40:0)+($wonRoll?25:0)+5*count(living($s['players']))-5*($s['attempt']-1));
- $s['gold']+=$s['earned'];
+ $s['pace'][]=1/min(5,$s['attempt']);
+ $s['pace']=array_slice($s['pace'],-3);
+ $mult=($s['plan']['factor']??100)/100;
+ $s['earnedGold']=$s['earned'];
+ $s['earned']=(int)round($s['earned']*$mult);
+ $s['earnedXP']=(int)round((10+5*$s['zone'])*$mult);
+ $s['gold']+=$s['earnedGold'];
  $s['points']+=$s['earned'];
- foreach($s['players'] as &$p)if($p['hp'])$p['xp']+=10+5*$s['zone'];
+ foreach($s['players'] as &$p)if($p['hp'])$p['xp']+=$s['earnedXP'];
  $s['stage']='loot';
  foreach($s['players'] as &$member)$member['bonus']=$member['armor']=$member['discount']=0;
  recordEvent($s,$wonRoll?'diceWin':'kill',$s['earned']);
  return true;
+}
+function selectTarget(&$s){
+ $human=$s['turn']<count($s['players']);
+ $ids=living($s[$human?'foes':'players']);
+ $s['aim']=$human?$ids[0]:$ids[array_rand($ids)];
+ $s['locked']=false;
+}
+function attackPreview($s){
+ $human=$s['turn']<count($s['players']);
+ $actor=$human?$s['players'][$s['turn']]:$s['foes'][$s['turn']-count($s['players'])];
+ $strength=$human?$actor['str']:2+($actor['kind']>=5?1:0);
+ $closed=$s['size']-count($s['tiles']);
+ $bonus=$actor['bonus']??0;
+ $target=$s[$human?'foes':'players'][$s['aim']];
+ // A hero's perfect board uses the target's full health, even after spells.
+ $max=$human?$target['max']:$strength+$bonus;
+ $raw=$closed===$s['size']?$max:intdiv($closed*$strength,$s['size'])+$bonus;
+ if($human)$raw=min($max,$raw);
+ $net=fn($n)=>!empty($target['ward'])?0:min($human?$max:$target['hp'],max(0,$n-($target['armor']??0)));
+ return ['raw'=>$raw,'now'=>$net($raw),'max'=>$net($max),'strength'=>$strength];
 }
 function finishBoard(&$s){
  $n=count($s['players']);$turn=$s['turn'];$score=array_sum($s['tiles']);
@@ -121,8 +159,9 @@ function finishBoard(&$s){
    $p['discount']=0;
    $s['friendly'][]=$score;
    recordEvent($s,'rest',$p['name'],$score);
-   $target=living($s['foes'])[0];
-   $damage=(int)floor(($s['size']-count($s['tiles']))*$p['str']/$s['size'])+(!$s['tiles']?8:0)+($p['bonus']??0);
+   $target=$s['aim']??living($s['foes'])[0];
+   $s['aim']=$target;
+   $damage=attackPreview($s)['raw'];
    $p['bonus']=0;
    if($damage)hurt($s,'foes',$target,$damage);
   }
@@ -130,6 +169,13 @@ function finishBoard(&$s){
  }else{
   $i=$turn-$n;
   if($s['foes'][$i]['hp']){
+   if(!isset($s['aim']))selectTarget($s);
+   $damage=attackPreview($s)['raw'];
+   if($damage){
+    $j=$s['aim'];
+    $s['strikes'][$j]=($s['strikes'][$j]??0)+$damage;
+    hurt($s,'players',$j,$damage);
+   }
    $s['hostile'][]=$score;
    recordEvent($s,'rest',$i,$score);
    $s['foes'][$i]['ice']=false;
@@ -141,17 +187,22 @@ function finishBoard(&$s){
   if($k<$n?!$s['players'][$k]['hp']:!$s['foes'][$k-$n]['hp'])continue;
   $s['turn']=$k;
   resetBoard($s);
-  $s['due']=microtime(true)+2;
+  selectTarget($s);
+  $s['due']=microtime(true)+2/($s['enemySpeed']??1);
   return;
  }
  $avg=fn($l)=>round(array_sum($l)/max(1,count($l)),2);
- $s['result']=[$avg($s['friendly']),$avg($s['hostile'])];
+ $edge=$s['attempt']<=($s['plan']['edgeCycles']??1)?($s['plan']['edge']??0):0;
+ $s['result']=[$avg($s['friendly']),max(0,$avg($s['hostile'])-$edge)];
  recordEvent($s,'compare',...$s['result']);
  if($s['result'][0]<=$s['result'][1]){resolveFight($s,true);return;}
  $survivors=living($s['players']);
  $adjust=[1=>-2,2=>-1,3=>0,4=>0,5=>1,6=>1];
  $penalty=4+2*$s['zone']+($s['boss']?4:0)+$adjust[count($survivors)];
- foreach($survivors as $i)hurt($s,'players',$i,$penalty);
+ foreach($survivors as $i){
+  $remaining=$penalty-($s['strikes'][$i]??0);
+  if($remaining>0)hurt($s,'players',$i,$remaining);
+ }
  if(resolveFight($s))return;
  $s['attempt']++;
  cycleStart($s);
@@ -198,10 +249,18 @@ function combination($tiles,$sum){
  if($rest!==null)return [...$rest,$v];
  return combination($tiles,$sum);
 }
+function setEnemySpeed(&$s,$speed){
+ check(in_array($speed,[1,2,3,4],true));
+ $now=microtime(true);
+ // Rescale only the unfinished part of the current delay.
+ $left=max(0,$s['due']-$now);
+ $s['due']=$now+$left*($s['enemySpeed']??1)/$speed;
+ $s['enemySpeed']=$speed;
+}
 function enemyTick(&$s){
  $i=$s['turn']-count($s['players']);
  if($s['stage']!=='fight'||$i<0||microtime(true)<$s['due'])return false;
- $s['due']=microtime(true)+1.2;
+ $s['due']=microtime(true)+1.2/($s['enemySpeed']??1);
  if($s['dice']){
   if($s['blocked']){finishBoard($s);return true;}
   $tiles=$s['tiles'];
@@ -213,6 +272,7 @@ function enemyTick(&$s){
  }
  castIfReady($s,true);
  if($s['stage']!=='fight')return true;
+ if(!isset($s['aim'])||!$s['players'][$s['aim']]['hp']){selectTarget($s);return true;}
  $one=$s['foes'][$i]['ice']||($s['rule']!=='double'&&max($s['tiles'])<=6&&array_sum($s['tiles'])<=6);
  $s['dice']=$one?[random_int(1,6)]:[random_int(1,6),random_int(1,6)];
  $s['blocked']=!possible($s['tiles'],array_sum($s['dice']));
@@ -234,8 +294,11 @@ function campaign(&$s,$a,$q,$me){
   foreach($team as &$h)equipHero($h);
   $s['turn']=0;$s['round']=1;journey($s);return;
  }
- check($s['phase']==='quest'&&!in_array($stage,['won','lost'],true));
- if($a==='depart'){
+ check($s['phase']==='quest'&&!in_array($stage,['won','lost','aborted'],true));
+ if($a==='speed'){
+  check($stage==='fight'&&$s['turn']>=count($team)&&($host||$p['hp']>0));
+  setEnemySpeed($s,$q['speed']??null);
+ }elseif($a==='depart'){
   check($host&&$stage==='map');encounter($s);
  }elseif($a==='continue'){
   check($host&&in_array($stage,['loot','shop'],true));
@@ -287,7 +350,7 @@ function campaign(&$s,$a,$q,$me){
   }
   check($v['hp']);
   if($item==='card'){
-   check(isset(POWER[$idx])&&count($v['hand'])<10);
+   check(isset(POWER[$idx])&&POWER[$idx]<=$s['zone']+2&&count($v['hand'])<10);
    $price=15*POWER[$idx];$v['hand'][]=[$idx,false];
    recordEvent($s,'gift',$v['name'],$idx);
   }elseif($item==='potion'){
@@ -303,7 +366,11 @@ function campaign(&$s,$a,$q,$me){
  }else{
   check($stage==='fight'&&$s['turn']<count($team)&&($s['turn']===$me||($host&&$a==='skip')));
   if($a==='skip'||($a==='next'&&$s['blocked']))finishBoard($s);
-  elseif($a==='roll'&&!$s['dice']){
+  elseif($a==='aim'){
+   check(empty($s['locked'])&&!$s['dice']&&count($s['tiles'])===$s['size']&&in_array($enemy,living($s['foes']),true));
+   $s['aim']=$enemy;
+  }elseif($a==='roll'&&!$s['dice']){
+   $s['locked']=true;
    rollBoard($s,$q['n']??2,$p['ice']);
    castIfReady($s);
   }elseif($a==='close'&&$s['dice']){

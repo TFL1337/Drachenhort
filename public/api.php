@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/spectators.php';
 require_once __DIR__.'/campaign.php';
+require_once __DIR__.'/checkpoint.php';
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 ini_set('display_errors','0');
@@ -39,6 +40,7 @@ if ($a==='create') {
     foreach(glob("$dir/*.json") as $old){
         if(@filemtime($old)<time()-86400){
             $expired=json_decode(@file_get_contents($old),true);
+            if(!$expired||!empty($expired['paused']))continue;
             if(@unlink($old)&&isset($expired['watch']))@unlink("$dir/".$expired['watch'].'.watch');
         }
     }
@@ -65,12 +67,24 @@ if ($a==='create') {
     if(isset($q['team']))initTeam($s,$q);
 } else {
     $s=json_decode(stream_get_contents($f),true);
-    check($s&&filemtime($path)>=time()-86400,'Partie abgelaufen');
+    check($s&&(!empty($s['paused'])||filemtime($path)>=time()-86400),'Partie abgelaufen');
+}
+$upgrade=($s['stage']??'')==='fight'&&!isset($s['aim']);
+if($upgrade){
+    selectTarget($s);
+    $s['locked']=!!$s['dice']||count($s['tiles'])!==$s['size'];
 }
 $before=$s;
 $p=&$s['players'];
 $me=array_search($id,array_column($p,'id'),true);
-if ($a==='join'||$a==='create') {
+if($a==='recover'){
+    $seat=$q['seat']??null;
+    check(isset($s['secret'])&&!finished($s)&&is_int($seat)&&isset($p[$seat])&&is_string($q['pass']??null)&&hash_equals(seatPass($s,$seat),$q['pass']),'Link ungültig.');
+    check($me===false||$me===$seat,'Anderer Platz belegt.');
+    verifyPin($s,$q,$f);
+    $me=$seat;
+    $p[$seat]['id']=$id;
+} elseif ($a==='join'||$a==='create') {
     if ($me===false) {
         check($s['phase']==='lobby'&&count($p)<6,'Partie läuft bereits oder ist voll.');
         $name=trim($q['name']??'');
@@ -81,12 +95,28 @@ if ($a==='join'||$a==='create') {
     }
 } else {
     check($me!==false,'Bitte erneut beitreten.');
-    if ($a==='state'&&$s['phase']==='quest'&&enemyTick($s))$a='tick';
+    check(($s['stage']??'')!=='aborted'||$a==='state'||(!isset($s['team'])&&in_array($a,['start','lobby'],true)));
+    check(empty($s['paused'])||in_array($a,['state','resume','abort'],true));
+    if ($a==='state'&&empty($s['paused'])&&$s['phase']==='quest'&&enemyTick($s))$a='tick';
+    elseif ($a==='avatar') {
+        // Other seats may change while this player edits their own character.
+        check($s['phase']==='lobby'&&isset($q['avatar']),'Die Partie läuft bereits.');
+        $p[$me]['avatar']=$avatar;
+    }
     elseif ($a!=='state') {
         check(($q['rev']??null)===$s['rev'],'Spielstand geändert. Bitte erneut versuchen.');
-        if(isset($s['team'])&&$a!=='remove')campaign($s,$a,$q,$me);
+        if($a==='abort'){
+            check($me===0&&in_array($s['phase'],['quest','play'],true)&&!finished($s));
+            $s['paused']=false;
+            $s['stage']='aborted';
+            if(!isset($s['team']))$s['phase']='end';
+        }elseif($a==='pause'||$a==='resume'){
+            check($me===0);
+            checkpoint($s,$q,$f);
+        }elseif(isset($s['team'])&&$a!=='remove')campaign($s,$a,$q,$me);
         elseif ($a==='start'||$a==='lobby') {
             check($me===0&&$s['phase']!=='play');
+            unset($s['stage']);
             foreach($p as &$player) $player['score']=0;
             unset($player);
             $s['run']=bin2hex(random_bytes(12));
@@ -111,20 +141,38 @@ if ($a==='join'||$a==='create') {
         }
     }
 }
-if(!isset($s['watch'])||!isset($s['run'])){
+if($upgrade||!isset($s['watch'])||!isset($s['run'])){
     $s['watch']??=newWatchCode($dir);
     $s['run']??=bin2hex(random_bytes(12));
     $s['visible']??=false;
     if($a==='state')$a='upgrade';
 }
+if(($s['stage']??'')==='fight'){
+    $side=$s['turn']<count($p)?'foes':'players';
+    if(empty($s[$side][$s['aim']]['hp'])){
+        $locked=$s['locked']??true;
+        selectTarget($s);
+        $s['locked']=$locked;
+    }
+}
 if ($a!=='state') {
+    if($s['dice']??[]){
+        $reroll=$a==='use'&&($before['players'][$me]['hand'][$q['idx']??0][0]??null)===0;
+        if($a==='roll'||$a==='tick'||$reroll)$s['lastRoll']=$s['rev']+1;
+    }
     combatEffects($s,$before,$q);
     if(finished($s))archiveResult($dir,$s);
     $s['rev']++;
-    $data=json_encode($s);
-    rewind($f);
-    check(fwrite($f,$data)===strlen($data)&&ftruncate($f,strlen($data))&&fflush($f),'Speicherfehler');
+    writeGame($f,$s);
 }
 fclose($f);
 foreach($p as &$player) unset($player['id']);
+if(($s['stage']??'')==='fight')$s['attack']=attackPreview($s);
+if(isset($s['attack'])&&empty($s['paused'])&&$s['turn']>=count($p)){
+    $s['waitMs']=max(0,(int)ceil(1000*($s['due']-microtime(true))));
+}
+if(isset($s['secret'])&&!finished($s)){
+    foreach(array_keys($p) as $seat)if(!$me||$seat===$me)$s['passes'][$seat]=seatPass($s,$seat);
+}
+unset($s['secret'],$s['pin'],$s['retry'],$s['failures']);
 echo json_encode($s+['me'=>$me]);

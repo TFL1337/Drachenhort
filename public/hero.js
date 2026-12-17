@@ -68,9 +68,27 @@ function fields(){
  [t('Ohrringe','Earrings'),t('Ohne Stecker Ringe Kristalle Sterne','None Studs Hoops Crystals Stars')]
  ]
 }
+const raceName=code=>fields()[0][1].split(' ')[Number(code[0])]
+function lobbyStats(code){
+ const [hp,str,magic]=heroStats[code[0]]
+ return '<span class="raceLine">'+raceName(code)+(s.team?'<br>'+hp+' ♥ · '+t('Kraft ','STR ')+str+' · '+t('Magie ','MAG ')+magic:'')+'</span>'
+}
+function previewHero(){
+ const race=+draft[0]
+ const saved=+(s?.players[s.me].avatar||hero)[0]
+ const values=heroStats[race]
+ const labels=t(['Lebenspunkte','Kraft','Magie'],['Health','Strength','Magic'])
+ const stats=values.map((v,i)=>{
+  const change=v-heroStats[saved][i]
+  const delta=change?'<em class="'+(change>0?'plus':'minus')+'">'+(change>0?'+':'')+change+'</em>':''
+  const percent=100*v/Math.max(...heroStats.map(row=>row[i]))
+  return '<div>'+labels[i]+'<strong>'+v+delta+'</strong><div class="statBar"><div style="width:'+percent+'%"></div></div></div>'
+ }).join('')
+ return portrait(draft)+'<div class="baseStats" aria-live="polite"><div class="statTitle">'+raceName(draft)+' · '+t('Kampagnenwerte','Campaign stats')+'</div><div class="statGrid">'+stats+'</div><div class="statHint">'+(saved===race?t('Nur die Gattung verändert die Startwerte.','Only ancestry changes starting stats.'):t('Vergleich mit deiner gespeicherten Figur','Compared with your saved character'))+'</div></div>'
+}
 function renderEditor(){
  const ed=document.getElementById('editor')
- ed.innerHTML=`<div class="row"><h2>Avatar</h2><button class="slim" id="edLang">${t('EN','DE')}</button></div><div id="preview">${portrait(draft)}</div>
+ ed.innerHTML=`<div class="row"><h2>Avatar</h2><button class="slim" id="edLang">${t('EN','DE')}</button></div><div id="preview">${previewHero()}</div>
  <div class="choices">${fields().map(([title,list],i)=>'<label>'+title+'<select data-i="'+i+'">'+list.split(' ').map((v,n)=>'<option '+(+draft[i]===n?'selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')}</div>
  <div class="row"><button id="randomize">${t('Zufall','Random')}</button><button id="saveHero" class="gold">${t('Speichern','Save')}</button></div>
  <button id="cancelHero" class="link">${t('Abbrechen','Cancel')}</button>`
@@ -78,7 +96,7 @@ function renderEditor(){
  const a=[...draft.padEnd(10,'0')]
  a[e.target.dataset.i]=e.target.selectedIndex
  draft=a.join('')
- $('preview').innerHTML=portrait(draft)
+ $('preview').innerHTML=previewHero()
  }
  $('edLang').onclick=switchLanguage
  $('randomize').onclick=()=>{draft=fields().map(([,list])=>Math.floor(Math.random()*list.split(' ').length)).join('');renderEditor()}
@@ -89,7 +107,7 @@ function renderEditor(){
  $('saveHero').disabled=true
  const saved=draft
  await request('avatar',{avatar:saved})
- if(s?.players[s.me].avatar!==saved){$('saveHero').disabled=false;return}
+ if(!s||s.phase!=='lobby'||s.players[s.me].avatar!==saved){$('saveHero').disabled=false;return}
  draft=saved
  }
  hero=draft
@@ -99,10 +117,11 @@ function renderEditor(){
  }
 }
 function headerControls(){
+ $('soundButton').textContent='♫ '+t('Ton','Audio')
  $('install').textContent=t('Installieren','Install')
  $('help').textContent=t('Regeln','Rules')
  $('lang').textContent=t('EN','DE')
- $('profile').disabled=!!s
+ $('profile').disabled=!!s&&s.phase!=='lobby'
  $('profile').innerHTML=portrait(s?.players[s.me].avatar||hero)+' Avatar'
 }
 function switchLanguage(){
@@ -111,6 +130,7 @@ function switchLanguage(){
  headerControls()
  $('toast').textContent=''
  if(s)draw()
+ else if($('pin')&&recovery)recoveryPage()
  else{
  const consent=$('publish')?.checked
  const values=Array.from(app.querySelectorAll('input,select'),el=>[el.id,el.value])
@@ -123,7 +143,7 @@ function switchLanguage(){
 }
 function mountProfile(){
  document.querySelector('header div').insertAdjacentHTML('afterbegin','<button id="profile" class="slim"></button> <button class="slim" id="lang"></button> ')
- $('profile').onclick=()=>{if(s)return;draft=s?.players[s.me].avatar||hero;renderEditor();$('editor').showModal()}
+ $('profile').onclick=()=>{if(s&&s.phase!=='lobby')return;draft=s?.players[s.me].avatar||hero;renderEditor();$('editor').showModal()}
  $('lang').onclick=switchLanguage
  headerControls()
 }

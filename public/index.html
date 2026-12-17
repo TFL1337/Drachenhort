@@ -41,8 +41,13 @@ i{border-radius:50%;background:#28150e}
 #toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#241814;color:white;padding:12px;border-radius:6px;z-index:5}
 #toast:empty{display:none}
 @media(max-width:720px){section{padding:19px}header{padding:10px}b{letter-spacing:1px}.board{grid-template-columns:repeat(var(--m),1fr)}.tile{height:50px}main{padding-top:8vh}body:before{background:url(hort.png) top center/100% auto no-repeat,linear-gradient(#083132,#001012)}h1{margin-top:14vw}.wide{margin-top:0}main:has(.wide){padding-top:4px}}
+#soundPanel output{float:right;color:#ffd378}
+#soundPanel input{accent-color:#e4b359;cursor:pointer;padding:0;height:30px}
+#song{overflow-wrap:anywhere}
+.challenge{font:bold 14px Georgia;color:#ffdc95;margin-top:5px}
+@media(max-width:400px){body:has(.quest) header b{font-size:0}body:has(.quest) header b:before{content:'♜';font-size:23px}}
 </style><link rel="stylesheet" href="hero.css"><link rel="stylesheet" href="journey.css"><link rel="stylesheet" href="watch.css"></head>
-<body><div id="loading"><h2>Drachenhort</h2><progress max="10" value="0"></progress><p></p></div><header><b>♜ Drachenhort</b><div><button class="slim" id="install">Installieren</button> <button class="slim" id="help">Regeln</button></div></header>
+<body><div id="loading"><h2>Drachenhort</h2><progress max="10" value="0"></progress><p></p></div><header><b>♜ Drachenhort</b><div><button class="slim" id="install">Installieren</button> <button class="slim" id="soundButton">♫ Ton</button> <button class="slim" id="help">Regeln</button></div></header>
 <main id="app"></main><div role="status" id="toast"></div><dialog id="info"></dialog>
-<dialog id="editor"></dialog>
-<script src="hero.js"></script><script src="catalog.php"></script><script src="journey.js"></script><script src="effects.js"></script><script src="watch.js"></script><script src="game.js"></script></body></html>
+<dialog id="soundPanel"></dialog><dialog id="editor"></dialog>
+<script src="hero.js"></script><script src="catalog.php"></script><script src="journey.js"></script><script src="effects.js"></script><script src="watch.js"></script><script src="audio.js"></script><script src="table.js"></script><script src="game.js"></script></body></html>

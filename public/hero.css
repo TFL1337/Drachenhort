@@ -64,4 +64,36 @@ header div,#profile{display:flex;align-items:center;gap:6px}
 .portrait .bust{background:#100f0d}
 #editor .row button{white-space:nowrap}
 @media(max-width:370px){#editor .row button{padding-inline:6px;font-size:15px}}
+.player .raceLine{display:block;color:#dbbf89;font-size:12px;line-height:1.45;margin:2px 0 0}
+#preview{align-content:center;gap:12px;min-width:0}
+#preview .portrait{font-size:min(30vw,29dvh,268px)}
+.baseStats{width:100%;padding:10px 0;border-block:1px solid #d5ab6744}
+.statTitle{color:#ffdc95;font:600 17px Georgia}
+.statGrid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;margin:6px 0;font-size:13px;color:#e3d4b8}
+.statGrid strong{display:block;font:600 22px Georgia;color:#fff4ce}
+.statGrid em{font:600 13px system-ui;margin-left:4px;vertical-align:middle}
+.plus{color:#84e7ac}.minus{color:#ff998b}
+.statBar{background:#031512;height:4px;margin-top:4px;border-radius:4px;overflow:hidden}
+.statBar div{height:100%;background:#df9c50}
+.statGrid>div:first-child .statBar div{background:#e78377}
+.statGrid>div:last-child .statBar div{background:#70d7cf}
+.statHint{font-size:12px;color:#b9c9bf}
+@media(max-width:799px){
+ #preview{gap:5px}
+ #preview .portrait{font-size:clamp(90px,18dvh,168px)}
+ .baseStats{padding:5px 0}
+ .statGrid{margin:4px 0;font-size:12px}
+ .statGrid strong{font-size:18px}
+ .statTitle{font-size:15px}
+ #editor .row button{margin-top:5px}
+ #editor #cancelHero{padding:6px}
+}
+@media(max-width:720px){
+ main:has([data-act=editHero]){padding:5px 6px 12px}
+ section:has([data-act=editHero]){width:min(410px,calc(100vw - 24px));padding:16px}
+ section:has([data-act=editHero]) p{margin:6px 0}
+ section:has([data-act=editHero]) hr{margin:10px 0}
+ section:has([data-act=editHero]) .player{gap:4px;padding:5px 0}
+ section:has([data-act=editHero]) .raceLine{font-size:11px}
+}
 

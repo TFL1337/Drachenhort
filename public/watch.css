@@ -91,3 +91,49 @@
 .tvfighter>.tvlabel span{font-size:.77em}
 .tvfighter>.tvlabel strong{font-family:Georgia}
 @media(min-width:740px){.tvbar button{font-size:.96em}}
+.modes{display:flex;gap:6px;margin-bottom:12px}
+.modes button{padding:12px 4px;flex:1}
+.modes [aria-pressed=true]{color:#2c1a08;background:linear-gradient(#ffe49e,#cc8e38);border-color:#ffdf8a}
+.danger{color:#ffb8a4;background:#401e1e}
+.attack{background:#031c1cc9;border:1px solid #806635;padding:4px;border-radius:7px;margin:6px auto;color:#ffdc95;font-size:14px}
+.attack.incoming{background:#421c18;color:#ffc6ab}
+.attack .slim{padding:2px 6px}
+.quest #aim{width:auto;max-width:85%;margin:0;padding:4px}
+.unit.marked{border-color:#ff9566;box-shadow:inset 4px 0 #f59365}
+.quick,.tvhand{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:thin}
+.quick{width:fit-content;max-width:100%;margin:6px auto 0;padding:5px 10px;background:#021717b8;border:1px solid #cfa15366;border-radius:9px;color:#ffda90}
+.quick strong{font:15px Georgia;white-space:nowrap}
+.mini{flex:none;padding:0;width:58px;margin:0;border:none}
+.mini .art,.tvfighter .tvlabel .mini .art{width:100%;display:block}
+#info:has(.ranks){width:min(720px,95vw)}
+.rank{cursor:pointer;overflow-wrap:anywhere}
+.rank .standard{flex:1;justify-content:start;min-width:0}
+.rank>span{max-width:44%}
+details[open]>.rank{color:#ffdb8d;background:#97734229}
+.member{display:flex;align-items:center;gap:12px;padding:8px;text-align:left;background:#02171880;border-bottom:1px solid #ffdc9530}
+.member .portrait{font-size:52px;flex:none}
+.deck{display:flex;gap:8px;flex-wrap:wrap}
+.deck span{max-width:80px;text-align:center;font-size:.81em;overflow-wrap:anywhere}
+.deck .art{width:42px;margin:4px auto}
+.tvfighter:has(.tvhand)>.tvlabel{font-size:min(21cqh,6cqw)}
+.tvhand{gap:.15em;margin-top:.12em}
+.tvhand .mini{width:min(26cqh,10cqw)}
+.tvhand:has(:nth-child(6)) .mini{width:min(24cqh,5.25cqw)}
+@container (aspect-ratio < 1.65){
+ .tvfighter:has(.tvhand)>.tvlabel{height:48%;font-size:min(10cqh,7.5cqw)}
+ .tvfighter:has(.tvhand)>.tvface{height:46%}
+ .tvhand{justify-content:center}
+ .tvhand .mini{width:min(14cqh,14cqw)}
+ .tvhand:has(:nth-child(6)) .mini{width:min(12cqh,7.4cqw)}
+}
+@media(max-width:720px){
+ .mini{width:45px}
+ .attack{font-size:13px;margin:3px auto}
+ .quick{padding:4px;margin-top:3px}
+ .quick strong{font-size:12px}
+ .rank,.rank .standard,.ranks button{font-size:13px;gap:4px;padding-inline:1px}
+ .heading>div:nth-child(2){display:block}
+ .arena .board{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px}
+ .arena .tile{font-size:16px}
+}
+@media(max-width:410px){.arena .board[style*="--n:12"]{grid-template-columns:repeat(6,1fr)}}
