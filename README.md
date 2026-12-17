@@ -1,6 +1,6 @@
 # Drachenhort – Shut the Box
 
-## Version 11 · Gegnertempo
+## Version 11+12 · Gegnertempo
 
 Während eines Gegnerzugs im Kampfreiter unter dem Würfelbrett **1×, 2×, 3× oder 4×** antippen. Die Spielleitung und alle lebenden Gruppenmitglieder können das Tempo für die ganze Gruppe ändern. Die Wahl gilt sofort und bleibt auch beim Speichern und Fortsetzen erhalten. 1× ist das normale Tempo. Eigene Züge, Würfelergebnisse und Schadensregeln bleiben unverändert. Bei hohem Tempo bleibt weniger Zeit für spontane Karten. Die tatsächliche Geschwindigkeit hängt auch von Verbindung und Browser ab.
 
